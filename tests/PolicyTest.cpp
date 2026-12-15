@@ -2,6 +2,7 @@
 #include "Policy.h"
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 
 struct Actor {
     int id;
@@ -136,6 +137,66 @@ int main()
         other.hostile = 0;
     }
     CHECK(std::filesystem::remove(ini));
+    // Verify SMF font auto-detection and manual language switching/persistence.
+    const auto smfIni = std::filesystem::absolute("SMF-test.ini");
+    {
+        std::ofstream out(smfIni);
+        out << "[Fonts]\nEnableChinese = true\n";
+    }
+    settings.load(ini, smfIni);
+    CHECK(settings.language() == safefire::Language::autoDetect && settings.useChinese());
+    static int desiredLang;
+    static bool sawZh, sawEn;
+    auto pickLang = [](const char*, int* value, int option) {
+        if (option == desiredLang) {
+            const bool changed = *value != option;
+            *value = option;
+            return changed;
+        }
+        return false;
+    };
+    auto trackText = [](const char* line, const char*) {
+        std::string_view sv(line);
+        if (sv.find("玩家与随从") != std::string_view::npos) sawZh = true;
+        if (sv.find("Player & Followers") != std::string_view::npos) sawEn = true;
+        if (sv.find("FollowerSafeFire.ini") != std::string_view::npos) failed = true;
+    };
+    desired = 31;
+    desiredLang = static_cast<int>(safefire::Language::english);
+    indexInMenu = 0; sawZh = sawEn = failed = false;
+    settings.draw(click, trackText, [] {}, pickLang, [](float, float) {});
+    CHECK(sawZh && !sawEn && !failed && settings.language() == safefire::Language::english && !settings.useChinese());
+    {
+        safefire::Settings reloaded;
+        reloaded.load(ini, smfIni);
+        CHECK(reloaded.language() == safefire::Language::english && !reloaded.useChinese());
+    }
+    indexInMenu = 0; sawZh = sawEn = false;
+    settings.draw(click, trackText, [] {}, pickLang, [](float, float) {});
+    CHECK(!sawZh && sawEn);
+    {
+        std::ofstream out(smfIni);
+        out << "[Fonts]\nEnableChinese = false\n";
+    }
+    {
+        safefire::Settings autoEn;
+        autoEn.load({}, smfIni);
+        CHECK(autoEn.language() == safefire::Language::autoDetect && !autoEn.useChinese());
+    }
+    desiredLang = static_cast<int>(safefire::Language::chinese);
+    indexInMenu = 0;
+    settings.load(ini, smfIni);
+    settings.draw(click, trackText, [] {}, pickLang, [](float, float) {});
+    CHECK(settings.language() == safefire::Language::chinese && settings.useChinese());
+    {
+        safefire::Settings reloaded;
+        reloaded.load(ini, smfIni);
+        CHECK(reloaded.language() == safefire::Language::chinese && reloaded.useChinese());
+    }
+    CHECK(std::filesystem::remove(ini));
+    CHECK(std::filesystem::remove(smfIni));
+
+    failed = false;
     settings.load({});
     desired = indexInMenu = 0;
     settings.draw(click, label, [] {});

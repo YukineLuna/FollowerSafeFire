@@ -19,10 +19,12 @@ namespace
     safefire::Settings::Checkbox checkbox;
     safefire::Settings::Text text;
     safefire::Settings::Separator separator;
+    safefire::Settings::RadioButton radio;
+    safefire::Settings::SameLine sameLine;
 
     void __stdcall drawSettings()
     {
-        settings.draw(checkbox, text, separator);
+        settings.draw(checkbox, text, separator, radio, sameLine);
     }
 
     void installSettings()
@@ -30,7 +32,10 @@ namespace
         std::error_code error;
         auto path = std::filesystem::absolute(L"Data/SKSE/Plugins/FollowerSafeFire.ini", error);
         if (error) path.clear();
-        settings.load(path);
+        error.clear();
+        auto smfIni = std::filesystem::absolute(L"Data/SKSE/Plugins/SKSEMenuFramework.ini", error);
+        if (error) smfIni.clear();
+        settings.load(path, smfIni);
         using Register = void (*)(const char*, void (__stdcall*)());
         const auto module = ::GetModuleHandleW(L"SKSEMenuFramework.dll");
         if (module) {
@@ -38,9 +43,13 @@ namespace
             checkbox = std::bit_cast<decltype(checkbox)>(::GetProcAddress(module, "igCheckbox"));
             text = std::bit_cast<decltype(text)>(::GetProcAddress(module, "igTextUnformatted"));
             separator = std::bit_cast<decltype(separator)>(::GetProcAddress(module, "igSeparator"));
+            radio = std::bit_cast<decltype(radio)>(::GetProcAddress(module, "igRadioButton_IntPtr"));
+            sameLine = std::bit_cast<decltype(sameLine)>(::GetProcAddress(module, "igSameLine"));
             if (add && checkbox && text && separator) {
-                add("FollowerSafeFire/Protection Rules", drawSettings);
-                SKSE::log::info("Registered SKSE Menu Framework protection rules");
+                add(settings.useChinese() ? "FollowerSafeFire/保护规则" : "FollowerSafeFire/Protection Rules",
+                    drawSettings);
+                SKSE::log::info("Registered SKSE Menu Framework protection rules ({})",
+                    settings.useChinese() ? "zh" : "en");
                 return;
             }
         }

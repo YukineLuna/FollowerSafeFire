@@ -36,11 +36,15 @@ During each session, the log records up to the first 10 filtered hits per catego
 
 ### In-Game Menu (Optional)
 
-With **SKSE Menu Framework 3** installed, open **FollowerSafeFire → Protection Rules** in game. All five directions are enabled by default; uncheck any direction to restore vanilla behavior for it. Changes apply immediately to subsequent hits (existing hostility or already-active effects are not removed).
+With **SKSE Menu Framework 3** installed, open **FollowerSafeFire → Protection Rules** (or **FollowerSafeFire → 保护规则** in Chinese environments) in game. All five directions are enabled by default; uncheck any direction to restore vanilla behavior for it. Changes apply immediately to subsequent hits (existing hostility or already-active effects are not removed).
+
+The menu supports both **English** and **Chinese** automatically: by default (`Auto`), it checks `[Fonts] EnableChinese` in `Data/SKSE/Plugins/SKSEMenuFramework.ini` so Chinese displays automatically when Chinese glyphs are enabled, while English setups never see missing-glyph boxes. You can also switch between `Auto`, `EN`, and `ZH` live inside the menu.
 
 ### INI File
 
-Settings are stored globally per game setup (shared across saves) in `Data/SKSE/Plugins/FollowerSafeFire.ini` under the `[Protection]` section (`1` = filter friendly fire, `0` = vanilla):
+Settings are stored globally per game setup (shared across saves) in `Data/SKSE/Plugins/FollowerSafeFire.ini`.
+
+Under `[Protection]` (`1` = filter friendly fire, `0` = vanilla):
 
 | Direction | INI Key | Default |
 | --- | --- | --- |
@@ -49,6 +53,12 @@ Settings are stored globally per game setup (shared across saves) in `Data/SKSE/
 | Follower to Follower | `FollowerToFollower` | `1` |
 | Follower to Friendly/Neutral NPC | `FollowerToNPC` | `1` |
 | Friendly/Neutral NPC to Follower | `NPCToFollower` | `1` |
+
+Under `[UI]`:
+
+| Option | INI Key | Values | Default |
+| --- | --- | --- | --- |
+| Menu language | `Language` | `Auto`, `English`, `Chinese` | `Auto` |
 
 When changed in game, the INI file is created automatically (in MO2, newly created files may appear in `Overwrite`). Without SKSE Menu Framework, the plugin still reads `FollowerSafeFire.ini` on startup—restart the game after manual edits.
 

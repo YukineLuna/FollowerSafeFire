@@ -34,19 +34,29 @@ SKSE/Plugins/FollowerSafeFire.dll
 
 ### 游戏内开关（可选）
 
-安装 **SKSE Menu Framework 3** 后，可在游戏中打开 **FollowerSafeFire → Protection Rules**。五项默认均勾选，勾选表示过滤该方向误伤，取消勾选则恢复原版处理。修改从下一次命中判定起立即生效，不会解除已有敌对或撤销已生效的法术。
+安装 **SKSE Menu Framework 3** 后，可在游戏中打开 **FollowerSafeFire → 保护规则**（英文环境为 **FollowerSafeFire → Protection Rules**）。五项默认均勾选，勾选表示过滤该方向误伤，取消勾选则恢复原版处理。修改从下一次命中判定起立即生效，不会解除已有敌对或撤销已生效的法术。
+
+菜单内置**中英双语自动识别**：默认（`Auto`）会检测 `Data/SKSE/Plugins/SKSEMenuFramework.ini` 中的 `[Fonts] EnableChinese`——开启中文字形时自动显示中文，英文环境则自动显示英文以避免乱码。也可在菜单内直接切换 `Auto / EN / ZH` 并实时生效。
 
 ### INI 配置
 
-设置按游戏环境保存（所有存档共用），首次在菜单中修改时自动写入 `Data/SKSE/Plugins/FollowerSafeFire.ini` 的 `[Protection]` 区段（`1` 开启，`0` 关闭）：
+设置按游戏环境保存（所有存档共用），首次在菜单中修改时自动写入 `Data/SKSE/Plugins/FollowerSafeFire.ini`。
 
-| 方向 | 菜单项 | INI 键名 | 默认值 |
+`[Protection]` 区段（`1` 开启，`0` 关闭）：
+
+| 方向 | INI 键名 | 默认值 |
+| --- | --- | --- |
+| 玩家攻击随从 | `PlayerToFollower` | `1` |
+| 随从攻击玩家 | `FollowerToPlayer` | `1` |
+| 随从攻击其他随从 | `FollowerToFollower` | `1` |
+| 随从攻击友好或中立 NPC | `FollowerToNPC` | `1` |
+| 友好或中立 NPC 攻击随从 | `NPCToFollower` | `1` |
+
+`[UI]` 区段：
+
+| 选项 | INI 键名 | 可选值 | 默认值 |
 | --- | --- | --- | --- |
-| 玩家攻击随从 | Player to Follower | `PlayerToFollower` | `1` |
-| 随从攻击玩家 | Follower to Player | `FollowerToPlayer` | `1` |
-| 随从攻击其他随从 | Follower to Follower | `FollowerToFollower` | `1` |
-| 随从攻击友好或中立 NPC | Follower to Friendly/Neutral NPC | `FollowerToNPC` | `1` |
-| 友好或中立 NPC 攻击随从 | Friendly/Neutral NPC to Follower | `NPCToFollower` | `1` |
+| 菜单语言 | `Language` | `Auto`、`English`、`Chinese` | `Auto` |
 
 使用 MO2 时，新生成的 INI 文件可能位于 `Overwrite` 中。未安装菜单框架时插件仍会读取该 INI，手动编辑后需重启游戏生效。
 
