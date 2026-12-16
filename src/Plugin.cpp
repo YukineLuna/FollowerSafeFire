@@ -2,18 +2,26 @@
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
 #include "Policy.h"
+#include "Sites.h"
 
 #include <atomic>
 #include <bit>
 #include <Windows.h>
-#include <cstring>
+#include <exception>
 #include <mutex>
 #include <unordered_map>
 
 namespace
 {
     constexpr char name[] = "FollowerSafeFire";
-    constexpr REL::Version version{ 1, 0, 0, 0 };
+    constexpr REL::Version version{ 1, 1, 0, 0 };
+
+    bool supported(const SKSE::QueryInterface* skse)
+    {
+        const auto runtime = skse->RuntimeVersion();
+        return !skse->IsEditor() && (runtime == SKSE::RUNTIME_SSE_1_5_97 ||
+            (runtime.major() == 1 && runtime.minor() >= 6));
+    }
 
     safefire::Settings settings;
     safefire::Settings::Checkbox checkbox;
@@ -135,7 +143,7 @@ namespace
     }
 
     // Bound logging per path so a concentration spell cannot flood the log.
-    enum class Path { melee, projectile, explosion, magic, knockdown };
+    enum class Path { melee, projectile, explosion, magic };
     template <Path Kind>
     void trace(RE::TESObjectREFR* from, RE::TESObjectREFR* to, RE::FormID item = 0)
     {
@@ -144,29 +152,9 @@ namespace
             count.fetch_add(1, std::memory_order_relaxed) >= 10) {
             return;
         }
-        constexpr const char* labels[]{ "melee", "projectile", "explosion", "magic", "knockdown" };
+        constexpr const char* labels[]{ "melee", "projectile", "explosion", "magic" };
         SKSE::log::info("Filtered {} from={:08X} to={:08X} item={:08X}",
             labels[static_cast<unsigned>(Kind)], from->GetFormID(), to->GetFormID(), item);
-    }
-
-    template <bool Tail = false, class F>
-    bool hook(std::uint64_t id, std::ptrdiff_t offset, std::uint64_t expected, F* replacement,
-        REL::Relocation<F>& original)
-    {
-        REL::Relocation<std::uintptr_t> site{ REL::ID(id), offset };
-        const auto* bytes = reinterpret_cast<const std::uint8_t*>(site.address());
-        std::int32_t rel;
-        std::memcpy(&rel, bytes + 1, sizeof(rel));
-        if (*bytes != (Tail ? 0xE9 : 0xE8) || site.address() + 5 + rel != REL::ID(expected).address()) {
-            SKSE::log::warn("Skipped unexpected instruction at {}+{:X}", id, offset);
-            return false;
-        }
-        if constexpr (Tail) {
-            original = site.write_branch<5>(replacement);
-        } else {
-            original = site.write_call<5>(replacement);
-        }
-        return true;
     }
 
     template <int Index>
@@ -181,6 +169,11 @@ namespace
             return started;
         }
         static inline REL::Relocation<decltype(run)> original;
+
+        static void install(std::uintptr_t address)
+        {
+            original = SKSE::GetTrampoline().write_call<5>(address, run);
+        }
     };
 
     // The three Populate variants tail-jump to the same finalizer. Wrap just
@@ -207,6 +200,11 @@ namespace
             }
         }
         static inline REL::Relocation<decltype(finish)> original;
+
+        static void install(std::uintptr_t address)
+        {
+            original = SKSE::GetTrampoline().write_branch<5>(address, finish);
+        }
     };
 
     // Vtable slot 1 takes a MagicTarget subobject, not an Actor pointer.
@@ -227,44 +225,37 @@ namespace
         }
         static inline REL::Relocation<decltype(add)> original;
 
-        static void install()
+        static void install(std::uintptr_t address)
         {
-            REL::Relocation<std::uintptr_t> table{ Character::VTABLE[4] };
+            REL::Relocation<std::uintptr_t> table{ address };
             original = table.write_vfunc(1, add);
         }
     };
 
-    // The explosion's independent knockdown does not read HitData::stagger.
-    using BlastForce = void(RE::Explosion*, RE::Actor*, float);
-    REL::Relocation<BlastForce> knock;
-    void blastForce(RE::Explosion* blast, RE::Actor* target, float strength)
-    {
-        auto from = origin(blast);
-        if (protect(from.get(), target)) {
-            trace<Path::knockdown>(from.get(), target);
-            return;
-        }
-        knock(blast, target, strength);
-    }
-
     void install()
     {
+        safefire::Sites sites;
+        try {
+            sites = safefire::locateSites();
+        } catch (const std::exception& error) {
+            SKSE::log::error("FollowerSafeFire disabled: {}. No hooks installed.", error.what());
+            return;
+        }
+        const auto base = REL::Module::get().base();
+        SKSE::log::info("Verified RVAs: commands={:X},{:X} melee={:X} projectile={:X} explosion={:X} magic={:X},{:X}",
+            sites.commands[0] - base, sites.commands[1] - base, sites.melee - base, sites.projectile - base,
+            sites.explosion - base, sites.character - base, sites.player - base);
         installSettings();
         SKSE::AllocTrampoline(128);
-        bool ok = true;
         RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink<RE::TESCombatEvent>(&orders);
-        ok &= hook(36496, 0xF2, 37608, Command<0>::run, Command<0>::original);
-        ok &= hook(36496, 0x10D, 37608, Command<1>::run, Command<1>::original);
-        Magic<RE::Character>::install();
-        Magic<RE::PlayerCharacter>::install();
-        using Melee = Populate<Path::melee>;
-        using Projectile = Populate<Path::projectile>;
-        using Blast = Populate<Path::explosion>;
-        ok &= hook<true>(42832, 0x396, 42845, Melee::finish, Melee::original);
-        ok &= hook<true>(42833, 0x163, 42845, Projectile::finish, Projectile::original);
-        ok &= hook<true>(42835, 0xD5, 42845, Blast::finish, Blast::original);
-        ok &= hook(42677, 0x533, 42681, blastForce, knock);
-        SKSE::log::info("FollowerSafeFire installation: {}", ok ? "complete" : "partial - see warnings");
+        Command<0>::install(sites.commands[0]);
+        Command<1>::install(sites.commands[1]);
+        Populate<Path::melee>::install(sites.melee);
+        Populate<Path::projectile>::install(sites.projectile);
+        Populate<Path::explosion>::install(sites.explosion);
+        Magic<RE::Character>::install(sites.character);
+        Magic<RE::PlayerCharacter>::install(sites.player);
+        SKSE::log::info("FollowerSafeFire installation: complete");
     }
 
     void message(SKSE::MessagingInterface::Message* msg)
@@ -284,6 +275,8 @@ SKSE_PLUGIN_VERSION = [] {
     plugin.PluginName(name);
     plugin.AuthorName("YukineLuna");
     plugin.PluginVersion(version);
+    plugin.UsesAddressLibrary();
+    plugin.UsesUpdatedStructs();
     plugin.CompatibleVersions({ SKSE::RUNTIME_SSE_1_5_97 });
     return plugin;
 }();
@@ -293,11 +286,13 @@ SKSE_EXPORT bool SKSEPlugin_Query(const SKSE::QueryInterface* skse, SKSE::Plugin
     info->infoVersion = SKSE::PluginInfo::kVersion;
     info->name = name;
     info->version = version.pack();
-    return !skse->IsEditor() && skse->RuntimeVersion() == SKSE::RUNTIME_SSE_1_5_97;
+    return supported(skse);
 }
 
 SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* skse)
 {
+    if (!supported(skse)) return false;
     SKSE::Init(skse);
+    SKSE::log::info("Runtime {} - dynamic hook discovery", skse->RuntimeVersion().string("."));
     return SKSE::GetMessagingInterface()->RegisterListener(message);
 }

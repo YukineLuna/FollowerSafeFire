@@ -2,15 +2,14 @@
 
 [中文说明](README.zh-CN.md)
 
-A lightweight, DLL-only SKSE plugin for **Skyrim Special Edition 1.5.97** that filters bidirectional friendly fire involving followers and teammates—covering melee attacks, projectiles, explosions, explosion knockdowns, and hostile spells.
+A lightweight, DLL-only SKSE plugin that filters friendly fire involving followers and teammates across melee, projectiles, explosion damage, and hostile magic. Starting with 1.1.0, the game handles independent explosion knockdown. Protected actors can still be knocked down.
 
 No ESP, no Papyrus scripts, no save-file data. Safe to install or remove at any time.
 
 ## Requirements
 
-- Skyrim Special Edition **1.5.97**
-- [SKSE64](https://skse.silverlock.org/) 2.0.20
-- [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) (SE)
+- One DLL for SE 1.5.97 and experimental support for AE / GOG 1.6 and later 1.x runtimes. Hook discovery has been verified offline on 1.5.97 and 1.7.104. Other builds remain unverified. VR is unsupported.
+- Matching versions of [SKSE64](https://skse.silverlock.org/) and [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444). For 1.7.104, use the package containing the matching V5 database.
 - *(Optional)* [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) 3 for in-game toggles
 
 ## Installation
@@ -28,9 +27,9 @@ To uninstall, simply disable or remove the mod while the game is closed.
 Check `Documents/My Games/Skyrim Special Edition/SKSE/FollowerSafeFire.log` after launching the game:
 
 - `FollowerSafeFire installation: complete` confirms all hooks were installed.
-- `partial - see warnings` means one or more instruction checks failed; inspect the preceding warnings in the log.
+- `FollowerSafeFire disabled` gives the reason discovery failed. All seven sites must pass before the plugin installs any hooks or registers its menu. An earlier plugin that replaces a required branch or magic slot can cause this check to fail.
 
-During each session, the log records up to the first 10 filtered hits per category (`melee`, `projectile`, `explosion`, `magic`, `knockdown`) with `from`, `to`, and `item` FormIDs (`00000000` when unavailable).
+During each session, the log records up to the first 10 filtered hits per category (`melee`, `projectile`, `explosion`, `magic`) with `from`, `to`, and `item` FormIDs (`00000000` when unavailable).
 
 ## Configuration
 
@@ -67,7 +66,7 @@ When changed in game, the INI file is created automatically (in MO2, newly creat
 - **Dynamic teammate check**: On every hit, both references are verified to be actors before checking `IsPlayerTeammate` (so modded teammates and animal companions with the teammate flag are supported, while non-actor sources such as traps are left untouched). If neither actor is a follower, vanilla behavior is preserved.
 - **Pairwise hostility check**: Evaluates `IsHostileToActor` bidirectionally between attacker, target, and player. If any pair is hostile in either direction, vanilla combat resolution runs normally.
 - **Player-ordered attacks**: When you use the vanilla follower command to order a follower to attack a target, that follower-target pair is exempted while the follower remains in combat with that target. Bystanders hit in the crossfire are still protected, and ordering a follower to target another follower or exiting combat/reloading clears or rejects the exemption appropriately.
-- **Hit neutralization**: At the end of melee, projectile, and explosion `HitData` population, protected hits clear the aggressor and source handles, zero out damage/reflection/stagger/pushback, strip lethal/critical/dismember/disarm flags, and drop hostile attached spells while keeping the target, weapon, hit location, and attack type intact. Explosion knockdown force is filtered separately.
+- **Hit neutralization**: At the end of melee, projectile, and explosion `HitData` population, protected hits clear the aggressor and source handles, zero out damage/reflection/stagger/pushback, strip lethal/critical/dismember/disarm flags, and drop hostile attached spells while keeping the target, weapon, hit location, and attack type intact.
 - **Hostile magic**: Checked via `MagicItem::IsHostile()` on the full spell/item. Purely beneficial spells (healing, buffs) pass through normally; mixed spells containing any hostile effect are blocked for protected targets.
 - **Non-invasive**: Read-only with respect to factions, relationships, AI, health, and combat state. Writes nothing to save games.
 
@@ -80,22 +79,23 @@ When changed in game, the INI file is created automatically (in MO2, newly creat
 
 ## Building & Testing
 
-Requires x64 MSVC, CMake 3.24+, and [CommonLibSSE NG v6.7.1](https://github.com/alandtse/CommonLibVR/tree/v6.7.1) (plus its dependencies via vcpkg or `CMAKE_PREFIX_PATH`).
+Requires x64 MSVC, CMake 3.24+, [CommonLibSSE NG v6.7.1](https://github.com/alandtse/CommonLibVR/tree/v6.7.1), and static Microsoft Detours (vcpkg package `detours`, instruction decoder only). Supply dependencies via vcpkg or `CMAKE_PREFIX_PATH`.
 
 Clone CommonLibSSE NG into `extern/CommonLibSSE-NG`, or point `-DCOMMONLIB_SOURCE=<path>` to an existing checkout (and optionally `-DCOMMONLIB_PREBUILT_DIR=<path>` for a matching prebuilt library):
 
 ```powershell
 cmake -S . -B build/out -A x64 -DCOMMONLIB_SOURCE=<path-to-CommonLibSSE-NG>
-cmake --build build/out --config Release --target FollowerSafeFire PolicyTest
+cmake --build build/out --config Release --target FollowerSafeFire PolicyTest SiteTest
 ctest --test-dir build/out -C Release --output-on-failure
 python tests/Query.py build/out/Release/FollowerSafeFire.dll
-python tests/VerifySites.py <path-to-SkyrimSE.exe> <path-to-version-1-5-97-0.bin>
+python tests/VerifySites.py <SE-executable> <path-to-version-1-5-97-0.bin>
+python tests/VerifySites.py <AE-executable> <path-to-versionlib-1-7-104-0.bin>
 cmake --build build/out --config Release --target dist
 ```
 
 The `dist` target writes release and source ZIP archives to `dist/`.
 
-Offline tests verify the full 3-actor hostility/teammate policy matrix, INI/menu persistence, `HitData` neutralization, SKSE DLL exports/version gates, and the exact 1.5.97 instruction sites (the three `Populate` tail jumps from Address Library IDs `42832`, `42833`, `42835` to `42845`, favor-command `StartCombat` calls, explosion knockdown hook, and `MagicTarget` vtables).
+The plugin resolves function entries through Address Library, uses x64 unwind records for function boundaries, and decodes instructions to find two `StartCombat` calls and three `Populate` tail jumps by destination. It also verifies both `MagicTarget` vtables. The offline tests compare the compiled locator against known sites. Run `build/out/Release/SiteTest.exe <executable> <address-library>` to check discovery on other builds. In-game behavior and runtime changes by other plugins require separate testing.
 
 ## License
 
