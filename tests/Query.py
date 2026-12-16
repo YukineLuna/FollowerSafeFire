@@ -1,3 +1,6 @@
+# FollowerSafeFire - Friendly fire filter for Skyrim Special Edition
+# Copyright (C) 2026 YukineLuna
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Offline SKSE export/version smoke test. Does not call Load outside the game."""
 import ctypes as ct
 from pathlib import Path

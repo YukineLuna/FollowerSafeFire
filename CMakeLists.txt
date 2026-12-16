@@ -47,10 +47,11 @@ set(stage "${CMAKE_CURRENT_BINARY_DIR}/package")
 add_custom_target(dist
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${DIST_DIR}" "${stage}/SKSE/Plugins"
     COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:FollowerSafeFire>" "${stage}/SKSE/Plugins/FollowerSafeFire.dll"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/COPYING" "${stage}/LICENSE.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/README.md" "${stage}/README.txt"
     COMMAND "${CMAKE_COMMAND}" -E chdir "${stage}" "${CMAKE_COMMAND}" -E tar cf
-        "${archive}-SE-AE.zip" --format=zip SKSE/Plugins/FollowerSafeFire.dll
-    COMMAND "${CMAKE_COMMAND}" -E tar cf "${archive}-source.zip" --format=zip
-        src tests README.md README.zh-CN.md COPYING CMakeLists.txt
+        "${archive}-SE-AE.zip" --format=zip
+        SKSE/Plugins/FollowerSafeFire.dll LICENSE.txt README.txt
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     DEPENDS FollowerSafeFire
     VERBATIM)

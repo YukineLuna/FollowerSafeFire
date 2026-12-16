@@ -1,3 +1,6 @@
+# FollowerSafeFire - Friendly fire filter for Skyrim Special Edition
+# Copyright (C) 2026 YukineLuna
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Compare the compiled locator against independently verified SE and AE fixtures.
 Usage: python tests/VerifySites.py SkyrimSE.exe version[lib]-*.bin [SiteTest.exe]
 """

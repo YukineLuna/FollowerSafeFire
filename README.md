@@ -14,10 +14,12 @@ No ESP, no Papyrus scripts, no save-file data. Safe to install or remove at any 
 
 ## Installation
 
-Install with your mod manager (e.g. Mod Organizer 2 or Vortex) and enable it. The archive contains a single runtime file:
+Install with your mod manager (e.g. Mod Organizer 2 or Vortex) and enable it. The archive contains the plugin DLL along with license and documentation files:
 
 ```text
 SKSE/Plugins/FollowerSafeFire.dll
+LICENSE.txt
+README.txt
 ```
 
 To uninstall, simply disable or remove the mod while the game is closed.
@@ -93,10 +95,20 @@ python tests/VerifySites.py <AE-executable> <path-to-versionlib-1-7-104-0.bin>
 cmake --build build/out --config Release --target dist
 ```
 
-The `dist` target writes release and source ZIP archives to `dist/`.
+The `dist` target writes the release ZIP archive to `dist/`.
 
 The plugin resolves function entries through Address Library, uses x64 unwind records for function boundaries, and decodes instructions to find two `StartCombat` calls and three `Populate` tail jumps by destination. It also verifies both `MagicTarget` vtables. The offline tests compare the compiled locator against known sites. Run `build/out/Release/SiteTest.exe <executable> <address-library>` to check discovery on other builds. In-game behavior and runtime changes by other plugins require separate testing.
 
 ## License
 
-Licensed under **GPL-3.0-or-later**; see [COPYING](COPYING). Built with [CommonLibSSE NG v6.7.1](https://github.com/alandtse/CommonLibVR/tree/v6.7.1) and its upstream license terms.
+Copyright (C) 2026 YukineLuna
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+Source code: <https://github.com/YukineLuna/FollowerSafeFire>
+
+Licensed under **GPL-3.0-or-later**; see [COPYING](COPYING) (`LICENSE.txt` in release archives). Built with [CommonLibSSE NG v6.7.1](https://github.com/alandtse/CommonLibVR/tree/v6.7.1) (GPL-3.0) and static [Microsoft Detours](src/Detours-LICENSE.txt) (MIT).

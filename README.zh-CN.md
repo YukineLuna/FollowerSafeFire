@@ -14,10 +14,12 @@
 
 ## 安装与验证
 
-使用 MO2 / Vortex 等管理器安装并启用即可。安装包内仅包含一个运行文件：
+使用 MO2 / Vortex 等管理器安装并启用即可。安装包内包含插件 DLL 以及许可协议与说明文件：
 
 ```text
 SKSE/Plugins/FollowerSafeFire.dll
+LICENSE.txt
+README.txt
 ```
 
 关闭游戏后取消勾选或移除即可停用。
@@ -108,10 +110,20 @@ python tests/VerifySites.py <AE程序路径> <versionlib-1-7-104-0.bin路径>
 cmake --build build/out --config Release --target dist
 ```
 
-`dist` 目标会将安装包和源码包写入 `dist/` 目录。
+`dist` 目标会将发布压缩包写入 `dist/` 目录。
 
 插件通过地址库取得函数入口，结合 x64 异常表确定函数边界，逐条解码并按目标定位两处 `StartCombat` 调用和三处 `Populate` 尾跳，另校验两张 `MagicTarget` 虚表。离线测试将定位结果与已验证的指令位置比较。其他版本可直接运行 `build/out/Release/SiteTest.exe <游戏程序> <对应地址库>` 检查定位。离线测试不涵盖游戏内行为和其他插件的运行时修改。
 
 ## 许可协议
 
-本项目采用 **GPL-3.0-or-later**，详见 [COPYING](COPYING)。构建使用 [CommonLibSSE NG v6.7.1](https://github.com/alandtse/CommonLibVR/tree/v6.7.1) 及其上游许可条款。
+Copyright (C) 2026 YukineLuna
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+源码仓库：<https://github.com/YukineLuna/FollowerSafeFire>
+
+本项目采用 **GPL-3.0-or-later**，详见 [COPYING](COPYING)（发布包内为 `LICENSE.txt`）。构建使用 [CommonLibSSE NG v6.7.1](https://github.com/alandtse/CommonLibVR/tree/v6.7.1)（GPL-3.0）及静态链接的 [Microsoft Detours](src/Detours-LICENSE.txt)（MIT）。
